@@ -179,7 +179,7 @@ RSpec.describe FHTTPClient::Base do
 
           def headers
             {
-              content_type: 'application/json'
+              'Content-Type' => 'application/json'
             }.merge(@headers)
           end
         end
@@ -207,7 +207,7 @@ RSpec.describe FHTTPClient::Base do
 
           def headers
             {
-              content_type: 'application/json'
+              'Content-Type' => 'application/json'
             }.merge(@headers)
           end
         end
@@ -288,7 +288,7 @@ RSpec.describe FHTTPClient::Base do
 
           def headers
             {
-              content_type: 'application/json'
+              'Content-Type' => 'application/json'
             }.merge(@headers)
           end
         end

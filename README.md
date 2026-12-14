@@ -71,7 +71,7 @@ module BlogClient
       end
 
       def headers
-        @headers.merge(content_type: 'application/json')
+        @headers.merge('Content-Type' => 'application/json')
       end
     end
   end
