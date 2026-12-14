@@ -8,7 +8,7 @@ RSpec.describe FHTTPClient::Processor::Response do
           '/test',
           base_uri: 'localhost:3000',
           query: { id: 1 },
-          headers: { content_type: 'application/json' },
+          headers: { 'Content-Type' => 'application/json' },
           parser: FHTTPClient::Parser::Response
         )
       end
@@ -63,7 +63,7 @@ RSpec.describe FHTTPClient::Processor::Response do
           '/test',
           base_uri: 'localhost:3000',
           query: { id: 1 },
-          headers: { content_type: 'application/json' },
+          headers: { 'Content-Type' => 'application/json' },
           parser: FHTTPClient::Parser::Response
         )
       end
