@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/Fretadao/f_http_client/compare/v0.4.0...v0.4.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* use the standard Content-Type header name in the README example ([#67](https://github.com/Fretadao/f_http_client/issues/67)) ([10f8f03](https://github.com/Fretadao/f_http_client/commit/10f8f03f16f68f5606496cdc949715e4fd8c7f4b))
+
 ## [0.4.0](https://github.com/Fretadao/f_http_client/compare/v0.3.0...v0.4.0) (2026-08-20)
 
 
