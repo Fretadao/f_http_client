@@ -159,6 +159,63 @@ RSpec.describe FHTTPClient::Base do
     end
   end
 
+  describe '.open_timeout and .read_timeout' do
+    context 'when not overridden on the client class' do
+      subject(:client) do
+        Class.new(described_class) do
+          def self.config
+            FHTTPClient::Configuration.config
+          end
+        end
+      end
+
+      it 'uses default timeouts from configuration', :aggregate_failures do
+        expect(client.open_timeout).to eq(5)
+        expect(client.read_timeout).to eq(30)
+      end
+    end
+
+    context 'when overridden on the client class before .config is defined' do
+      subject(:client) do
+        Class.new(described_class) do
+          open_timeout 2
+          read_timeout 10
+
+          def self.config
+            FHTTPClient::Configuration.config
+          end
+        end
+      end
+
+      it 'returns the overridden timeouts without calling .config at class load', :aggregate_failures do
+        expect(client.open_timeout).to eq(2)
+        expect(client.read_timeout).to eq(10)
+      end
+    end
+
+    context 'when customized on FHTTPClient::Configuration' do
+      subject(:client) do
+        Class.new(described_class) do
+          def self.config
+            FHTTPClient::Configuration.config
+          end
+        end
+      end
+
+      before do
+        FHTTPClient::Configuration.configure do |config|
+          config.open_timeout = 8
+          config.read_timeout = 45
+        end
+      end
+
+      it 'reads the configured timeouts dynamically', :aggregate_failures do
+        expect(client.open_timeout).to eq(8)
+        expect(client.read_timeout).to eq(45)
+      end
+    end
+  end
+
   describe '#run' do
     context 'when base_uri is not provided' do
       subject(:find_post) do
@@ -232,6 +289,183 @@ RSpec.describe FHTTPClient::Base do
           end
 
           it { expect { find_post.(path_params: { id: post_id }) }.to raise_error(RuntimeError, 'strange error') }
+        end
+
+        context 'but the upstream returns malformed JSON' do
+          before do
+            allow_get_request(to: "https://api.myblog.com/posts/#{post_id}").to_return(
+              status: 200,
+              body: '<html>502 Bad Gateway</html>',
+              headers: { 'Content-Type' => 'application/json' }
+            )
+          end
+
+          it 'fails with parse_error and exception', :aggregate_failures do
+            failed_call = find_post.(path_params: { id: post_id })
+            expect(failed_call).to have_failed_with(:parse_error, :exception)
+            expect(failed_call.error).to be_an_instance_of(JSON::ParserError)
+          end
+        end
+
+        context 'and default timeouts are applied per request without mutating default_options' do
+          before do
+            stub_get(to: "https://api.myblog.com/posts/#{post_id}", response_status: 200, response_body: {})
+          end
+
+          it 'applies configured open_timeout and read_timeout to the HTTParty request', :aggregate_failures do
+            response = find_post.(path_params: { id: post_id }).value
+
+            expect(response.request.options[:open_timeout]).to eq(5)
+            expect(response.request.options[:read_timeout]).to eq(30)
+            expect(find_post.default_options[:open_timeout]).to be_nil
+            expect(find_post.default_options[:read_timeout]).to be_nil
+          end
+        end
+
+        context 'and the request passes a per-request timeout option' do
+          subject(:per_request_timeout_post) do
+            Class.new(described_class) do
+              def self.config
+                FHTTPClient::Configuration.config
+              end
+
+              private
+
+              def make_request
+                self.class.get(formatted_path, headers: headers, timeout: 120)
+              end
+
+              def path_template
+                '/posts/%<id>s'
+              end
+
+              def headers
+                { 'Content-Type' => 'application/json' }.merge(@headers)
+              end
+            end
+          end
+
+          before do
+            stub_get(to: "https://api.myblog.com/posts/#{post_id}", response_status: 200, response_body: {})
+          end
+
+          it 'preserves the per-request timeout without injecting open_timeout or read_timeout', :aggregate_failures do
+            response = per_request_timeout_post.(path_params: { id: post_id }).value
+
+            expect(response.request.options[:timeout]).to eq(120)
+            expect(response.request.options[:open_timeout]).to be_nil
+            expect(response.request.options[:read_timeout]).to be_nil
+          end
+        end
+
+        context 'and the subclass already configured default_timeout' do
+          subject(:timed_post) do
+            Class.new(described_class) do
+              default_timeout 12
+
+              def self.config
+                FHTTPClient::Configuration.config
+              end
+
+              private
+
+              def make_request
+                self.class.get(formatted_path, headers: headers)
+              end
+
+              def path_template
+                '/posts/%<id>s'
+              end
+
+              def headers
+                { 'Content-Type' => 'application/json' }.merge(@headers)
+              end
+            end
+          end
+
+          before do
+            stub_get(to: "https://api.myblog.com/posts/#{post_id}", response_status: 200, response_body: {})
+          end
+
+          it 'preserves default_timeout without injecting open_timeout or read_timeout', :aggregate_failures do
+            response = timed_post.(path_params: { id: post_id }).value
+
+            expect(response.request.options[:timeout]).to eq(12)
+            expect(response.request.options[:open_timeout]).to be_nil
+            expect(response.request.options[:read_timeout]).to be_nil
+          end
+        end
+
+        context 'and the subclass partially overrides only open_timeout' do
+          subject(:partial_timeout_post) do
+            Class.new(described_class) do
+              open_timeout 3
+
+              def self.config
+                FHTTPClient::Configuration.config
+              end
+
+              private
+
+              def make_request
+                self.class.get(formatted_path, headers: headers)
+              end
+
+              def path_template
+                '/posts/%<id>s'
+              end
+
+              def headers
+                { 'Content-Type' => 'application/json' }.merge(@headers)
+              end
+            end
+          end
+
+          before do
+            stub_get(to: "https://api.myblog.com/posts/#{post_id}", response_status: 200, response_body: {})
+          end
+
+          it 'keeps the subclass open_timeout and falls back to configured read_timeout', :aggregate_failures do
+            response = partial_timeout_post.(path_params: { id: post_id }).value
+
+            expect(response.request.options[:open_timeout]).to eq(3)
+            expect(response.request.options[:read_timeout]).to eq(30)
+          end
+        end
+
+        context 'and the request passes explicit read_timeout' do
+          subject(:explicit_read_timeout_post) do
+            Class.new(described_class) do
+              def self.config
+                FHTTPClient::Configuration.config
+              end
+
+              private
+
+              def make_request
+                self.class.get(formatted_path, headers: headers, read_timeout: 15)
+              end
+
+              def path_template
+                '/posts/%<id>s'
+              end
+
+              def headers
+                { 'Content-Type' => 'application/json' }.merge(@headers)
+              end
+            end
+          end
+
+          before do
+            stub_get(to: "https://api.myblog.com/posts/#{post_id}", response_status: 200, response_body: {})
+          end
+
+          it 'preserves explicit read_timeout and applies default open_timeout', :aggregate_failures do
+            response = explicit_read_timeout_post.(path_params: { id: post_id }).value
+
+            expect(response.request.options[:open_timeout]).to eq(5)
+            expect(response.request.options[:read_timeout]).to eq(15)
+          end
         end
 
         context 'but a connection exception happens' do

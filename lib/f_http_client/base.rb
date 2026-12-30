@@ -47,6 +47,36 @@ module FHTTPClient
       default_options[:cache_expires_in] = expires_in
     end
 
+    def self.open_timeout(seconds = nil)
+      return default_options.fetch(:open_timeout) { config.open_timeout } if seconds.nil?
+
+      super
+    end
+
+    def self.read_timeout(seconds = nil)
+      return default_options.fetch(:read_timeout) { config.read_timeout } if seconds.nil?
+
+      super
+    end
+
+    def self.build_request(http_method, path, options = {})
+      super(http_method, path, apply_default_timeouts(options))
+    end
+
+    def self.apply_default_timeouts(options)
+      return options if default_options.has_key?(:timeout) || options.has_key?(:timeout)
+
+      effective_options = options.dup
+      if default_options[:open_timeout].nil? && options[:open_timeout].nil?
+        effective_options[:open_timeout] = config.open_timeout
+      end
+      if default_options[:read_timeout].nil? && options[:read_timeout].nil?
+        effective_options[:read_timeout] = config.read_timeout
+      end
+      effective_options
+    end
+    private_class_method :apply_default_timeouts
+
     private
 
     def configure_base_uri
