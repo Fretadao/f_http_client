@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/Fretadao/f_http_client/compare/v0.4.0...v0.5.0) (2026-12-30)
+
+
+### Features
+
+* add default timeouts and typed network failures [CU-17tv3pt08ne] ([5e22111](https://github.com/Fretadao/f_http_client/commit/5e22111808214e166d01aa9c8bf7fd42d8643412))
+
+
+### Bug Fixes
+
+* use the standard Content-Type header name in the README example ([#67](https://github.com/Fretadao/f_http_client/issues/67)) ([10f8f03](https://github.com/Fretadao/f_http_client/commit/10f8f03f16f68f5606496cdc949715e4fd8c7f4b))
+
 ## [0.4.0](https://github.com/Fretadao/f_http_client/compare/v0.3.0...v0.4.0) (2026-08-20)
 
 
