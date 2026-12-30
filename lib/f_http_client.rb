@@ -9,6 +9,7 @@ require 'addressable'
 require 'dry-configurable'
 require 'dry-initializer'
 require 'forwardable'
+require 'json'
 require 'httparty'
 require 'f_service'
 

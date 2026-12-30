@@ -16,6 +16,18 @@ module FHTTPClient
     # proccess
     # # => 'The server has been refused the connection.'
     class Exception < FHTTPClient::Service
+      CONNECTION_ERRORS = [
+        SocketError,
+        Errno::ECONNRESET,
+        Errno::EHOSTUNREACH,
+        Errno::ENETUNREACH,
+        Errno::EPIPE,
+        EOFError,
+        Net::ProtocolError,
+        Net::HTTPBadResponse,
+        Net::HTTPHeaderSyntaxError
+      ].freeze
+
       option :error
       option :log_strategy, default: -> { :null }
 
@@ -26,14 +38,18 @@ module FHTTPClient
       private
 
       def error_name
-        case error.class.to_s
-        when 'Errno::ECONNREFUSED'
+        case error
+        when Errno::ECONNREFUSED
           :connection_refused
-        when 'SocketError'
+        when *CONNECTION_ERRORS
           :connection_error
-        when 'OpenSSL::SSL::SSLError'
+        when OpenSSL::SSL::SSLError
           :ssl_error
-        when /timeout/i
+        when JSON::ParserError
+          :parse_error
+        when HTTParty::RedirectionTooDeep
+          :too_many_redirects
+        when Errno::ETIMEDOUT, ->(err) { err.class.to_s.match?(/timeout/i) }
           :timeout
         else
           :uncaught_error
@@ -42,7 +58,11 @@ module FHTTPClient
 
       def log_data
         FHTTPClient::Log.(
-          message: { error: error.class.to_s, message: error.message, backtrace: error.backtrace.join(', ') }.to_json,
+          message: {
+            error: error.class.to_s,
+            message: error.message,
+            backtrace: Array(error.backtrace).join(', ')
+          }.to_json,
           tags: 'EXTERNAL REQUEST',
           level: :error,
           strategy: log_strategy

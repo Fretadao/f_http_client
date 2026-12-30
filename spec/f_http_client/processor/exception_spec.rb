@@ -109,6 +109,72 @@ RSpec.describe FHTTPClient::Processor::Exception do
         end
       end
 
+      context 'when the connection is reset by peer' do
+        let(:error) { Errno::ECONNRESET.new('Connection reset by peer') }
+
+        it 'fails with connection error' do
+          expect(exception_processor).to have_failed_with(:connection_error, :exception).and_error(error)
+        end
+      end
+
+      context 'when the connection reaches EOF unexpectedly' do
+        let(:error) { EOFError.new('end of file reached') }
+
+        it 'fails with connection error' do
+          expect(exception_processor).to have_failed_with(:connection_error, :exception).and_error(error)
+        end
+      end
+
+      context 'when the response body cannot be parsed as JSON' do
+        let(:error) { JSON::ParserError.new('unexpected token') }
+
+        it 'fails with parse error' do
+          expect(exception_processor).to have_failed_with(:parse_error, :exception).and_error(error)
+        end
+      end
+
+      context 'when the server redirects too many times' do
+        let(:error) { HTTParty::RedirectionTooDeep.new('Too many redirections') }
+
+        it 'fails with too_many_redirects error' do
+          expect(exception_processor).to have_failed_with(:too_many_redirects, :exception).and_error(error)
+        end
+      end
+
+      context 'when the error has no backtrace' do
+        let(:error) { Net::OpenTimeout.new('execution expired') }
+
+        before { error.set_backtrace(nil) }
+
+        it 'fails with timeout without raising NoMethodError' do
+          expect(exception_processor).to have_failed_with(:timeout, :exception).and_error(error)
+        end
+      end
+
+      context 'when DNS resolution fails with Socket::ResolutionError' do
+        let(:error) { Socket::ResolutionError.new('getaddrinfo: Name or service not known') }
+
+        it 'fails with connection error' do
+          expect(exception_processor).to have_failed_with(:connection_error, :exception).and_error(error)
+        end
+      end
+
+      context 'when an OS TCP timeout raises Errno::ETIMEDOUT' do
+        let(:error) { Errno::ETIMEDOUT.new('Connection timed out') }
+
+        it 'fails with timeout error' do
+          expect(exception_processor).to have_failed_with(:timeout, :exception).and_error(error)
+        end
+      end
+
+      context 'when Net::HTTPBadResponse is raised' do
+        let(:error) { Net::HTTPBadResponse.new('wrong status line') }
+
+        it 'fails with connection error' do
+          expect(exception_processor).to have_failed_with(:connection_error, :exception).and_error(error)
+        end
+      end
+
       context 'when some unexpected thing happened' do
         let(:error) { Exception.new('An unknow error') }
 
