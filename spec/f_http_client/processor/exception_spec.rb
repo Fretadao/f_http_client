@@ -151,8 +151,8 @@ RSpec.describe FHTTPClient::Processor::Exception do
         end
       end
 
-      context 'when DNS resolution fails with Socket::ResolutionError' do
-        let(:error) { Socket::ResolutionError.new('getaddrinfo: Name or service not known') }
+      context 'when DNS resolution fails with a SocketError subclass' do
+        let(:error) { Class.new(SocketError).new('getaddrinfo: Name or service not known') }
 
         it 'fails with connection error' do
           expect(exception_processor).to have_failed_with(:connection_error, :exception).and_error(error)
